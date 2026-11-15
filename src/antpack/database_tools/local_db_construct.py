@@ -114,7 +114,7 @@ def build_database_from_fasta(fasta_filepaths:list,
                 if reject_handle is not None:
                     reject_handle.write(f">{seqinfo}\t{rcode}\n{seq}\n")
             seqcount += 1
-            if seqcount % 10000 == 0:
+            if seqcount % 50000 == 0:
                 db_construct_tool.close_transaction()
                 db_construct_tool.open_transaction()
                 if verbose:
@@ -328,7 +328,7 @@ def build_database_from_full_chain_csv(csv_filepaths:list,
                 if reject_handle is not None:
                     reject_handle.write(f"{','.join(row)}\t{rcode}\n")
             seqcount += 1
-            if seqcount % 10000 == 0:
+            if seqcount % 50000 == 0:
                 db_construct_tool.close_transaction()
                 db_construct_tool.open_transaction()
                 if verbose:
@@ -499,7 +499,7 @@ def build_database_from_cdr_only_csv(csv_filepaths:list,
                 if reject_handle is not None:
                     reject_handle.write(f"{','.join(row)}\t{rcode}\n")
             seqcount += 1
-            if seqcount % 10000 == 0:
+            if seqcount % 50000 == 0:
                 db_construct_tool.close_transaction()
                 db_construct_tool.open_transaction()
                 if verbose:

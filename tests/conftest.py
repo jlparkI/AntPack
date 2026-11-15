@@ -69,14 +69,15 @@ def load_tcr_nmbr_test_data(get_test_data_filepath):
 def load_mab_emclust_test_data(get_test_data_filepath, standard_aa_list):
     """Load some test data primarily used for testing EM
     clustering."""
-    data_path = os.path.join(get_test_data_filepath,
-            "addtnl_test_data.fasta.gz")
+    data_path = os.path.join(get_test_data_filepath, "test_data.csv.gz")
+    
     with gzip.open(data_path, "rt") as fhandle:
-        seqrecs = list(SeqIO.parse(fhandle, "fasta"))
+        _ = fhandle.readline()
+        seqs = [line.split(',')[0] for line in fhandle]
 
     # For these purposes, just use the light chains.
     sc = SingleChainAnnotator()
-    light_seqs = [str(seqrec.seq) for seqrec in seqrecs if "light" in seqrec.name]
+    light_seqs = [s for s in seqs if sc.analyze_seq(s)[2] in ("K", "L")]
     light_alignments = sc.analyze_seqs(light_seqs)
     lpos_codes, lmsa = sc.build_msa(light_seqs, light_alignments)
 
@@ -102,7 +103,7 @@ def load_mab_emclust_test_data(get_test_data_filepath, standard_aa_list):
 def load_non_mab_test_data(get_test_data_filepath, standard_aa_list):
     """Loads some non antibody non tcr test data."""
     data_path = os.path.join(get_test_data_filepath,
-            "non_antibody_test_data", "converted_seqs.txt.gz")
+            "preformed_msa_for_mixture_models.gz")
     with gzip.open(data_path, "rt") as fhandle:
         seqs = [l.strip() for l in fhandle]
 

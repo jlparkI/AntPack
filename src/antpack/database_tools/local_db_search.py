@@ -1,6 +1,6 @@
 """Contains tools for searching a local database."""
 from ..antpack_license import get_license_key_info
-from antpack.antpack_cpp_ext import LocalDatabaseToolCpp
+from antpack.antpack_cpp_ext import LocalDatabaseToolCpp, DISTANCE_TYPES
 
 
 
@@ -121,12 +121,19 @@ class LocalDBSearchTool:
             error_message (str): An error message which is "" if
                 all went well and is informative otherwise.
         """
-        return self.local_db_manager.search_pid(
+        if symmetric_search:
+            return self.local_db_manager.search(
                 seq, annotation,
-                mode, cdr_cutoff,
+                mode, 1000, 1000, cdr_cutoff,
                 max_cdr_length_shift, use_family_only,
-                symmetric_search, vgene, species, jgene)
-
+                vgene, species, jgene,
+                DISTANCE_TYPES.SYMMETRIC_PID)
+        return self.local_db_manager.search(
+                seq, annotation,
+                mode, 1000, 1000, cdr_cutoff,
+                max_cdr_length_shift, use_family_only,
+                vgene, species, jgene,
+                DISTANCE_TYPES.PID)
 
 
     def search_hamming(self, seq:str, annotation:tuple,
@@ -189,11 +196,11 @@ class LocalDBSearchTool:
                 error_message (str): An error message which is "" if
                     all went well and is informative otherwise.
             """
-            return self.local_db_manager.search_hamming(
+            return self.local_db_manager.search(
                     seq, annotation, mode,
-                    max_hamming_cdr3, max_hamming_cdr12,
+                    max_hamming_cdr3, max_hamming_cdr12, 0.,
                     max_cdr_length_shift, use_family_only,
-                    vgene, species, jgene)
+                    vgene, species, jgene, DISTANCE_TYPES.HAMMING)
 
 
 
@@ -258,11 +265,11 @@ class LocalDBSearchTool:
                     error_message (str): An error message which is "" if
                         all went well and is informative otherwise.
                 """
-                return self.local_db_manager.search_blosum(
+                return self.local_db_manager.search(
                         seq, annotation, mode,
-                        max_blosum_cdr3, max_blosum_cdr12,
+                        max_blosum_cdr3, max_blosum_cdr12, 0.,
                         max_cdr_length_shift, use_family_only,
-                        vgene, species, jgene)
+                        vgene, species, jgene, DISTANCE_TYPES.BLOSUM)
 
 
 

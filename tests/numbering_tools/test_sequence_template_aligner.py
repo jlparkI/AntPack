@@ -13,10 +13,10 @@ from ..conftest import get_test_data_filepath
 
 
 
-def test_template_aligner_error_checking(load_antibody_data):
+def test_template_aligner_error_checking(load_mab_nmbr_test_data):
     """Test that the template aligner raises an exception if initialized
     with unacceptable parameters."""
-    seqrecs = load_antibody_data
+    seqrecs, _ = load_mab_nmbr_test_data
     _, position_codes, _ = get_chain_data("L", seqrecs)
     with pytest.raises(RuntimeError):
         _ = SequenceTemplateAligner(position_codes, "L", "")
@@ -29,11 +29,11 @@ def test_template_aligner_error_checking(load_antibody_data):
 
 
 
-def test_correct_alignment_and_slicing(load_antibody_data):
+def test_correct_alignment_and_slicing(load_mab_nmbr_test_data):
     """Tests that the template aligner can load and slice sequences
     correctly."""
     sc = SCA()
-    seqrecs = load_antibody_data
+    seqrecs, _ = load_mab_nmbr_test_data
 
     for chain_type in ["H", "L"]:
         seqs, position_codes, region_labels = get_chain_data(chain_type, seqrecs)
@@ -70,11 +70,11 @@ def test_correct_alignment_and_slicing(load_antibody_data):
 
 
 
-def test_forward_reverse_numbering(load_antibody_data):
+def test_forward_reverse_numbering(load_mab_nmbr_test_data):
     """Check to make sure that the forward and reverse numbering
     returned by the template aligner makes sense."""
     sc = SCA()
-    seqrecs = load_antibody_data
+    seqrecs, _ = load_mab_nmbr_test_data
 
     for chain_type in ["H", "L"]:
         seqs, position_codes, _ = get_chain_data(chain_type, seqrecs)
@@ -105,27 +105,21 @@ def test_forward_reverse_numbering(load_antibody_data):
 
 
 
-@pytest.fixture
-def load_antibody_data(get_test_data_filepath):
-    """Loads some saved test data specific for antibodies."""
-    data_path = os.path.join(get_test_data_filepath, "addtnl_test_data.fasta.gz")
-    with gzip.open(data_path, "rt") as fhandle:
-        seqrecs = list(SeqIO.parse(fhandle, "fasta"))
-    return seqrecs
-
-
 def get_chain_data(chain_type, seqrecs):
     """Extracts data specific for a given chain from
     the fixture-generated data."""
     sc = SCA()
+    annotations = sc.analyze_seqs(seqrecs)
     if chain_type == "L":
-        light_seqs = [str(seqrec.seq) for seqrec in seqrecs if "light" in seqrec.name]
-        light_alignments = sc.analyze_seqs(light_seqs)
+        light_seqs = [seq for annot, seq in zip(annotations, seqrecs)
+                      if annot[2] in ("K", "L")]
+        light_alignments = [annot for annot in annotations if annot[2] in ("K", "L")]
         lpos_codes, lmsa = sc.build_msa(light_seqs, light_alignments)
         region_labels = sc.assign_cdr_labels(lpos_codes, "L")
         return lmsa, lpos_codes, region_labels
-    heavy_seqs = [str(seqrec.seq) for seqrec in seqrecs if "heavy" in seqrec.name]
-    heavy_alignments = sc.analyze_seqs(heavy_seqs)
+    heavy_seqs = [seq for annot, seq in zip(annotations, seqrecs)
+                          if annot[2]=="H"]
+    heavy_alignments = [annot for annot in annotations if annot[2]=="H"]
     hpos_codes, hmsa = sc.build_msa(heavy_seqs, heavy_alignments)
     region_labels = sc.assign_cdr_labels(hpos_codes, "H")
     return hmsa, hpos_codes, region_labels
