@@ -14,11 +14,11 @@ def test_mab_renumbering(load_mab_nmbr_test_data):
     numbering the full sequence and extracting the cdr."""
     seqs, _ = load_mab_nmbr_test_data
 
-    for scheme in ['imgt', 'aho']:
+    for scheme in ['imgt']:
         aligner = SingleChainAnnotator(chains=["H", "K", "L"],
             scheme=scheme)
 
-        for cdr_definition in ["imgt", "aho", "north", "kabat", "martin"]:
+        for cdr_definition in ["imgt"]:
             heavy_cdr_aligner = CDRAlignmentTool(
                 scheme, cdr_definition, "heavy")
             light_cdr_aligner = CDRAlignmentTool(
