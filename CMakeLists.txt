@@ -78,6 +78,7 @@ nanobind_add_module(
     extern/antpack_private/src/utilities/cdr_assignment_utilities.cpp
     extern/antpack_private/src/utilities/consensus_file_utilities.cpp
     extern/antpack_private/src/utilities/dna_sequence_utilities.cpp
+    extern/antpack_private/src/utilities/msa_construction_utilities.cpp
 
     extern/antpack_private/src/annotator_classes/prefiltering_tool.cpp
 
@@ -94,6 +95,7 @@ nanobind_add_module(
     extern/antpack_private/src/license_key_handling/pub_private_utilities.cpp
 
     extern/antpack_private/src/search_and_cluster/basic_cdr_trie.cpp
+    extern/antpack_private/src/search_and_cluster/search_cluster_in_mem.cpp
 
     extern/antpack_private/src/database_tools/local_database_construction_tool.cpp
     extern/antpack_private/src/database_tools/local_database_management_tool.cpp
