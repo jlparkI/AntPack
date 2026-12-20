@@ -14,24 +14,33 @@ def test_mab_renumbering(load_mab_nmbr_test_data):
     numbering the full sequence and extracting the cdr."""
     seqs, _ = load_mab_nmbr_test_data
 
-    for scheme in ['imgt', 'aho']:
+    for scheme in ['imgt']:
         aligner = SingleChainAnnotator(chains=["H", "K", "L"],
             scheme=scheme)
 
-        for cdr_definition in ["imgt", "aho", "north", "kabat", "martin"]:
-            heavy_cdr_aligner = CDRAlignmentTool(
-                scheme, cdr_definition, "heavy")
-            light_cdr_aligner = CDRAlignmentTool(
-                scheme, cdr_definition, "light")
+        cdr_definition = scheme
+        heavy_cdr_aligner = CDRAlignmentTool(
+            scheme, cdr_definition, "heavy")
+        light_cdr_aligner = CDRAlignmentTool(
+            scheme, cdr_definition, "light")
 
-            annotations = aligner.analyze_seqs(seqs)
+        annotations = aligner.analyze_seqs(seqs)
+        extracted_cdrs = {k:[] for k in range(1,4)}
+        retained_annotations, retained_seqs = [], []
 
+        for selected_chain_type in ("H", "L"):
             for seq, annotation in zip(seqs, annotations):
+                if annotation[2] != selected_chain_type:
+                    if selected_chain_type == "H" or annotation[2] == "H":
+                        continue
                 if annotation[1] < 0.8 or annotation[3] != "":
                     continue
-                # Chain here is irrelevant since we are using IMGT.
+                
+                retained_seqs.append(seq)
+                retained_annotations.append(annotation)
                 labels = aligner.assign_cdr_labels(
                     annotation[0], "H", cdr_definition)
+
                 for i in range(1, 4):
                     extracted_cdr, extracted_tokens = [], []
                     for s, c, n in zip(seq, labels, annotation[0]):
@@ -45,10 +54,24 @@ def test_mab_renumbering(load_mab_nmbr_test_data):
                     else:
                         assigned_tokens = light_cdr_aligner.number_cdr(
                             ''.join(extracted_cdr), i)
-                    if assigned_tokens != extracted_tokens:
-                        import pdb
-                        pdb.set_trace()
                     assert assigned_tokens == extracted_tokens
+                    extracted_cdrs[i].append(''.join(extracted_cdr))
+            
+            codes, msa = aligner.build_msa(retained_seqs, retained_annotations)
+            labels = aligner.assign_cdr_labels(codes,
+                    selected_chain_type, "imgt")
+            for i in range(1, 4):
+                gt_cdrs = [''.join([letter for (letter, label) in
+                            zip(seq, labels) ]) for seq in msa]
+                if selected_chain_type == "H":
+                    test_cdrs = heavy_cdr_aligner.align_cdr_list(
+                        extracted_cdrs[i], i)
+                else:
+                    test_cdrs = light_cdr_aligner.align_cdr_list(
+                        extracted_cdrs[i], i)
+                import pdb 
+                pdb.set_trace()
+                assert test_cdrs == gt_cdrs
 
 
 

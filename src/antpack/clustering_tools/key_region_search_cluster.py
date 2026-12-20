@@ -5,21 +5,25 @@ from antpack.antpack_cpp_ext import (
     OnlineSearchClusterCpp, vjgene_parser)
 
 
-class KeyRegionSearchCluster:
+class KeyRegionSearchClusterTool:
 
 
     def __init__(self, cdr3s:list,
     cdr1s:list=[], cdr2s:list=[], vgenes:list=[],
     jgenes:list=[], species:str="human",
     numbering_scheme:str="imgt",
-    prealigned:bool=False):
+    chain_type:str="heavy",
+    cdr_definition:str="imgt",
+    prealigned:bool=True):
         """Tool for searching and/or clustering a dataset of
         pre-extracted cdr3s plus any or none of the following:
         cdr1, cd2, vgene, jgene
 
         You can ask the constructor to align the CDRs you supply,
         or you can supply CDRs you have prealigned yourself using
-        the CDR alignment tools.
+        the CDR alignment tools. If the latter, the CDRs must
+        be IMGT-defined cdrs from the IMGT numbering scheme, or
+        Aho-defined cdrs from the Aho numbering scheme.
 
         Args:
             cdr3s (list): A list of CDR3s -- required.
@@ -37,7 +41,11 @@ class KeyRegionSearchCluster:
             numbering scheme (str): One of "imgt", "aho", "kabat", "martin".
                 Used to align CDRs passed when constructing this tool and/or
                 when searching. If CDRs are always passed prealigned this is
-                ignored.
+                ignored. If CDRs are not prealigned currently only imgt is
+                supported.
+            chain_type (str): One of "heavy", "light".
+            cdr_definition (str): Currently only 'imgt' is supported if sequences
+                are not prealigned; otherwise this value is ignored.
             prealigned (bool): If True, the supplied sequences are assumed to
                 be prealigned (an error will be thrown if some of them have
                 different lengths from others, e.g. if one CDR1 is length 10
@@ -47,7 +55,11 @@ class KeyRegionSearchCluster:
         if len(cdr3s) == 0:
             raise ValueError("No sequences were supplied!")
 
+        self.alignment_tool = None
+
         if not prealigned:
+            self.alignment_tool = CDRAlignmentTool(numbering_scheme,
+                    cdr_definition, chain_type)
             cdr3s = cdr3s
             cdr1s = cdr1s
             cdr2s = cdr2s
