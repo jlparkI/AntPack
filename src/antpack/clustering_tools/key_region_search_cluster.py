@@ -2,7 +2,8 @@
 For datasets too large to load to memory, consider using the
 database tools instead."""
 from antpack.antpack_cpp_ext import (
-    OnlineSearchClusterCpp, vjgene_parser)
+    OnlineSearchClusterCpp, vjgene_parser,
+    CDRAlignmentTool)
 
 
 class KeyRegionSearchClusterTool:
@@ -60,9 +61,9 @@ class KeyRegionSearchClusterTool:
         if not prealigned:
             self.alignment_tool = CDRAlignmentTool(numbering_scheme,
                     cdr_definition, chain_type)
-            cdr3s = cdr3s
-            cdr1s = cdr1s
-            cdr2s = cdr2s
+            cdr3s = self.alignment_tool.align_cdr_list(cdr3s)
+            cdr1s = self.alignment_tool.align_cdr_list(cdr1s)
+            cdr2s = self.alignment_tool.align_cdr_list(cdr2s)
 
         cdr1len, cdr2len = 0, 0
         cdr3len = len(cdr3s[0])
@@ -86,9 +87,10 @@ class KeyRegionSearchClusterTool:
                 raise ValueError("If supplying jgenes, there must be just as "
                     "many jgenes as cdr3s.")
 
-        self.internal_search_tool = self.OnlineSearchClusterCpp(
-            len(cdr3s), cdr1len, cdr2len, len(vgenes) > 0,
-            len(jgenes) > 0, numbering_scheme)
+        self.internal_search_tool = OnlineSearchClusterCpp(
+            len(cdr3s), cdr3len, cdr1len, cdr2len, 0,
+            len(vgenes) > 0, len(jgenes) > 0,
+            numbering_scheme)
 
         vgene = (-1, -1, -1)
         jgene = (-1, -1, -1)
@@ -179,6 +181,12 @@ class KeyRegionSearchClusterTool:
                 a hit, use get_distance below.
         """
         if not prealigned:
+            if self.alignment_tool is None:
+                raise ValueError("To use non-aligned cdrs, the search and "
+                                 "cluster tool should have been set up using" \
+                                 "nonaligned CDRs originally. You cannot set the" \
+                                 "tool up with prealigned cdrs then search with cdrs" \
+                                 "that have not been aligned to be same length.")
             x=x
         
         

@@ -79,6 +79,7 @@ nanobind_add_module(
     extern/antpack_private/src/utilities/consensus_file_utilities.cpp
     extern/antpack_private/src/utilities/dna_sequence_utilities.cpp
     extern/antpack_private/src/utilities/msa_construction_utilities.cpp
+    extern/antpack_private/src/utilities/cdr_alignment_utility.cpp
 
     extern/antpack_private/src/annotator_classes/prefiltering_tool.cpp
 

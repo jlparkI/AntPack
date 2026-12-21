@@ -1,7 +1,7 @@
 """Test database utility functions that the end user or
 Python functions may need to access."""
-from antpack import (CDRAlignmentTool,
-        SingleChainAnnotator, VJGeneTool)
+from antpack import (SingleChainAnnotator)
+from antpack.antpack_cpp_ext import (CDRAlignmentTool)
 
 
 
@@ -65,13 +65,23 @@ def test_mab_renumbering(load_mab_nmbr_test_data):
                 gt_cdrs = [''.join([letter for (letter, label) in
                             zip(seq, labels) if label.startswith(f'cdr{i}')]) for seq in msa]
                 if selected_chain_type == "H":
-                    test_cdrs = heavy_cdr_aligner.align_cdr_list(
+                    test_cdrs = heavy_cdr_aligner.align_initial_cdr_list(
                         extracted_cdrs[i], i)
                 else:
-                    test_cdrs = light_cdr_aligner.align_cdr_list(
+                    test_cdrs = light_cdr_aligner.align_initial_cdr_list(
                         extracted_cdrs[i], i)
                 assert test_cdrs[1] == gt_cdrs
                 assert len(test_cdrs[0]) == len(test_cdrs[1][0])
+
+                # Test that subsequent numbering gives the same results.
+                if selected_chain_type == "H":
+                    retest_cdrs = heavy_cdr_aligner.align_subsequent_cdr_list(
+                        extracted_cdrs[i], i)
+                else:
+                    retest_cdrs = light_cdr_aligner.align_subsequent_cdr_list(
+                        extracted_cdrs[i], i)
+                assert retest_cdrs[1] == test_cdrs[1]
+                assert retest_cdrs[0] == test_cdrs[0]
 
 
 
@@ -79,11 +89,15 @@ def test_tcr_renumbering(load_tcr_nmbr_test_data):
     """Run a batch of test data (approximately 1600 sequences from the
     PDB) to ensure that numbering isolated cdrs is consistent with
     numbering the full sequence and extracting the cdr."""
-    return
     seqs, numbering = load_tcr_nmbr_test_data
 
     aligner = SingleChainAnnotator(chains=["H", "K", "L"],
         scheme="imgt")
+    # Chain doesn't matter here since we are performing numbering only
+    # for imgt only.
+    cdr_aligner = CDRAlignmentTool(
+                "imgt", "imgt", "heavy")
+
     for seq, nmbr in zip(seqs, numbering):
         # Chain here is irrelevant since we are using IMGT.
         labels = aligner.assign_cdr_labels(nmbr, "B", "imgt")
@@ -94,6 +108,22 @@ def test_tcr_renumbering(load_tcr_nmbr_test_data):
                     extracted_cdr.append(s)
                     extracted_tokens.append(n)
 
-            assigned_tokens = number_imgt_cdr(
-                    ''.join(extracted_cdr), i, "imgt")
+            assigned_tokens = cdr_aligner.number_cdr(
+                    ''.join(extracted_cdr), i)
             assert assigned_tokens == extracted_tokens
+
+
+def test_possible_error_modes(load_mab_nmbr_test_data):
+    """Check possible error modes."""
+    seqs, _ = load_mab_nmbr_test_data
+    cdr_aligner = CDRAlignmentTool(
+        "imgt", "imgt", "heavy")
+
+    init_seqs = []
+    tokens, msa = cdr_aligner.align_initial_cdr_list(init_seqs, 1)
+    assert tokens == []
+    assert msa == []
+    assert cdr_aligner.align_subsequent_cdr_list(init_seqs, 1)[1] == []
+    assert cdr_aligner.align_subsequent_cdr_list(init_seqs, 2)[1] == []
+    assert cdr_aligner.align_subsequent_cdr_list(seqs, 1)[1] == [''] * len(seqs)
+    assert cdr_aligner.align_subsequent_cdr_list(seqs, 3)[1] == [''] * len(seqs)
