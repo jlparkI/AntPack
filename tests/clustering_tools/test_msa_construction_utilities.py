@@ -25,10 +25,11 @@ def test_mab_renumbering(load_mab_nmbr_test_data):
             scheme, cdr_definition, "light")
 
         annotations = aligner.analyze_seqs(seqs)
-        extracted_cdrs = {k:[] for k in range(1,4)}
-        retained_annotations, retained_seqs = [], []
 
         for selected_chain_type in ("H", "L"):
+            extracted_cdrs = {k:[] for k in range(1,4)}
+            retained_annotations, retained_seqs = [], []
+
             for seq, annotation in zip(seqs, annotations):
                 if annotation[2] != selected_chain_type:
                     if selected_chain_type == "H" or annotation[2] == "H":
@@ -56,22 +57,21 @@ def test_mab_renumbering(load_mab_nmbr_test_data):
                             ''.join(extracted_cdr), i)
                     assert assigned_tokens == extracted_tokens
                     extracted_cdrs[i].append(''.join(extracted_cdr))
-            
+
             codes, msa = aligner.build_msa(retained_seqs, retained_annotations)
             labels = aligner.assign_cdr_labels(codes,
                     selected_chain_type, "imgt")
             for i in range(1, 4):
                 gt_cdrs = [''.join([letter for (letter, label) in
-                            zip(seq, labels) ]) for seq in msa]
+                            zip(seq, labels) if label.startswith(f'cdr{i}')]) for seq in msa]
                 if selected_chain_type == "H":
                     test_cdrs = heavy_cdr_aligner.align_cdr_list(
                         extracted_cdrs[i], i)
                 else:
                     test_cdrs = light_cdr_aligner.align_cdr_list(
                         extracted_cdrs[i], i)
-                import pdb 
-                pdb.set_trace()
-                assert test_cdrs == gt_cdrs
+                assert test_cdrs[1] == gt_cdrs
+                assert len(test_cdrs[0]) == len(test_cdrs[1][0])
 
 
 
