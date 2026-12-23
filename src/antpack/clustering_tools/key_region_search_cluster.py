@@ -10,12 +10,12 @@ class KeyRegionSearchClusterTool:
 
 
     def __init__(self, cdr3s:list,
-    cdr1s:list=[], cdr2s:list=[], vgenes:list=[],
-    jgenes:list=[], species:str="human",
-    numbering_scheme:str="imgt",
-    chain_type:str="heavy",
-    cdr_definition:str="imgt",
-    prealigned:bool=True):
+        cdr1s:list=[], cdr2s:list=[], vgenes:list=[],
+        jgenes:list=[], species:str="human",
+        numbering_scheme:str="imgt",
+        chain_type:str="heavy",
+        cdr_definition:str="imgt",
+        prealigned:bool=True):
         """Tool for searching and/or clustering a dataset of
         pre-extracted cdr3s plus any or none of the following:
         cdr1, cd2, vgene, jgene
@@ -61,9 +61,9 @@ class KeyRegionSearchClusterTool:
         if not prealigned:
             self.alignment_tool = CDRAlignmentTool(numbering_scheme,
                     cdr_definition, chain_type)
-            cdr3s = self.alignment_tool.align_cdr_list(cdr3s)
-            cdr1s = self.alignment_tool.align_cdr_list(cdr1s)
-            cdr2s = self.alignment_tool.align_cdr_list(cdr2s)
+            cdr3s = self.alignment_tool.align_initial_cdr_list(cdr3s, 3)[1]
+            cdr1s = self.alignment_tool.align_initial_cdr_list(cdr1s, 1)[1]
+            cdr2s = self.alignment_tool.align_initial_cdr_list(cdr2s, 2)[1]
 
         cdr1len, cdr2len = 0, 0
         cdr3len = len(cdr3s[0])
@@ -107,15 +107,15 @@ class KeyRegionSearchClusterTool:
             if len(jgenes) > 0:
                 jgene = vjgene_parser(jgenes[i], species)[0]
                 jgene = (jgene[1], jgene[2], jgene[3])
-            self.internal_search_tool.add_sequence(cdr3, cdr1,
-                cdr2, vgene, jgene)
+
+            self.internal_search_tool.add_sequence(cdr3, cdr1, cdr2, "", vgene, jgene)
         
         self.numbering_scheme = numbering_scheme
 
 
     def search(self, cdr3s:list,
-        cdr1s:list, cdr2s:list, vgenes:list,
-        jgenes:list, search_type_code:int=0,
+        cdr1s:list=[], cdr2s:list=[], vgenes:list=[],
+        jgenes:list=[], species:str="", search_type_code:int=0,
         max_distance:tuple=(0,0,0), pid_cutoff:tuple=(0.,0.,0.),
         max_indels:tuple=(0,0,0), prealigned:bool=False,
         nearest_only:bool=False):
@@ -143,6 +143,8 @@ class KeyRegionSearchClusterTool:
                 supplied, must be same length as cdr3s, and if the
                 stored dataset does not have jgenes, an error will be
                 thrown.
+            species (str): A species for v and j genes. Optional. Only used
+                if vgenes and jgenes are supplied.
             search_type_code (int): One of 0 (Hamming), 1 (BLOSUM),
                 2 (percent identity), or 3 (symmetric percent identity).
                 For 3, a hit is only a hit if within percent identity
@@ -180,6 +182,9 @@ class KeyRegionSearchClusterTool:
                 satisfied the criteria. To get the distance of a query from
                 a hit, use get_distance below.
         """
+        internal_cdr3s = cdr3s
+        internal_cdr2s = cdr2s
+        internal_cdr1s = cdr1s
         if not prealigned:
             if self.alignment_tool is None:
                 raise ValueError("To use non-aligned cdrs, the search and "
@@ -187,6 +192,115 @@ class KeyRegionSearchClusterTool:
                                  "nonaligned CDRs originally. You cannot set the" \
                                  "tool up with prealigned cdrs then search with cdrs" \
                                  "that have not been aligned to be same length.")
-            x=x
+            internal_cdr3s = self.alignment_tool.align_initial_cdr_list(cdr3s, 3)[1]
+            internal_cdr1s = self.alignment_tool.align_initial_cdr_list(cdr1s, 1)[1]
+            internal_cdr2s = self.alignment_tool.align_initial_cdr_list(cdr2s, 2)[1]
+
+        internal_vgenes, internal_jgenes = [], []
+        for vgene in vgenes:
+            vgene_code = vjgene_parser(vgene, species)[0]
+            vgene_code = (vgene_code[1], vgene_code[2], vgene_code[3])
+            internal_vgenes.append(vgene_code)
+        for jgene in jgenes:
+            jgene_code = vjgene_parser(jgene, species)[0]
+            jgene_code = (jgene_code[1], jgene_code[2], jgene_code[3])
+            internal_jgenes.append(jgene_code)
+
+        if nearest_only:
+            return self.internal_search_tool.search_sequences_nearest_only(
+                                    internal_cdr3s, internal_cdr1s, internal_cdr2s, [],
+                                    internal_vgenes, internal_jgenes,
+                                    search_type_code, max_distance,
+                                    pid_cutoff, max_indels, 1000)
+        return self.internal_search_tool.search_sequences(internal_cdr3s,
+                        internal_cdr1s, internal_cdr2s, [],
+                        internal_vgenes, internal_jgenes,
+                        search_type_code, max_distance,
+                        pid_cutoff, max_indels, 1000)
+
+
+
+    def get_distance(self,
+        target_id:int, cdr3:str, cdr1:str="", cdr2:str="",
+        search_type_code:int=0, prealigned:bool=False):
+        """Calculates the distance between an input cdr3 (and 1 and 2 if relevant)
+        and a specified id number (usually a hit from search above).
         
+        Args:
+            target_id (int): An idnumber referring to one of the sequences stored
+                by this class.
+            cdr3 (str): A cdr3 to check against the specified target id.
+            cdr1 (str): A cdr1 to check against the specified target id. Optional.
+                Should only be supplied if cdr1s were supplied when creating this
+                class.
+            cdr2 (str): A cdr2 to check against the specified target id. Optional.
+                Should only be supplied if cdr2s were supplied when creating this
+                class.
+            search_type_code (int): One of 0 (Hamming), 1 (BLOSUM),
+                2 (percent identity), or 3 (symmetric percent identity).
+                For 3, a hit is only a hit if within percent identity
+                criteria defined using EITHER the hit or the query.
+            prealigned (bool): If True, the sequences are assumed to have the
+                same length as those stored when the class was created and if
+                not an error is thrown. If False, the sequences will be aligned
+                to match the stored ones. If the sequences are longer than anything
+                that is stored, this can result in false positives, because extra
+                positions not present in the stored dataset will be ignored.
+        """
+        internal_cdr3, internal_cdr2, internal_cdr1 = cdr3, cdr2, cdr1
+        if not prealigned:
+            if self.alignment_tool is None:
+                raise ValueError("To use non-aligned cdrs, the search and "
+                                    "cluster tool should have been set up using" \
+                                    "nonaligned CDRs originally. You cannot set the" \
+                                    "tool up with prealigned cdrs then search with cdrs" \
+                                    "that have not been aligned to be same length.")
+            internal_cdr3 = self.alignment_tool.align_initial_cdr_list(
+                [internal_cdr3], 3)[1][0]
+            internal_cdr1 = self.alignment_tool.align_initial_cdr_list(
+                [internal_cdr1], 1)[1][0]
+            internal_cdr2 = self.alignment_tool.align_initial_cdr_list(
+                [internal_cdr2], 2)[1][0]
+
+        return self.internal_search_tool.get_distance(internal_cdr3, internal_cdr2,
+                                                      internal_cdr1, search_type_code,
+                                                      target_id)
+
+
+    def dbscan_cluster(self, search_type_code:int=0,
+        max_distance:tuple=(0,0,0), pid_cutoff:tuple=(0.,0.,0.),
+        max_indels:tuple=(0,0,0), min_pts:int=2,
+        assign_noise_to_clusters:bool=True):
+        """Clusters all sequences that were stored when the class was created
+        using the DBSCAN algorithm.
         
+        search_type_code (int): One of 0 (Hamming), 1 (BLOSUM),
+            2 (percent identity), or 3 (symmetric percent identity).
+            For 3, a hit is only a hit if within percent identity
+            criteria defined using EITHER the hit or the query.
+        max_distance (tuple): The maximum distance on cdr1, cdr2 and
+            cdr3 in order. If cdr1s and/or cdr2s were not supplied, those
+            specified distances are ignored. This argument is for Hamming
+            and BLOSUM distance searches only; for percent identity
+            searches, this argument is ignored and pid_cutoff is used
+            instead.
+        pid_cutoff (tuple): The minimum percent identity on cdr1, cdr2 and
+            cdr3 in order. If cdr1s and/or cdr2s were not supplied, those
+            specified distances are ignored. This argument is for percent
+            identity searches (symmetric or not) only; for Hamming and BLOSUM
+            searches, this argument is ignored.
+        max_indels (tuple): The maximum number of indels to allow on cdr1,
+            cdr2 and cdr3 (in order). If 0, you are requiring that hit
+            cdrs have same length as query. If cdr1s and/or cdr2s were not
+            supplied, those specified values are ignored.
+        min_pts (int): The minimum number of neighbors (including itself)
+            for a sequence to be a cluster center. This is an extremely
+            important parameter for DBSCAN. If set to 2, the end result
+            is essentially single linkage clustering.
+        assign_noise_to_clusters (bool): If True, each noise point (i.e. with <
+            min_pts) is assigned its own unique cluster number. If False, all noise
+            points are assigned default cluster number -1.
+        """
+        return self.internal_search_tool.dbscan_clustering(
+            search_type_code, max_distance, pid_cutoff, max_indels,
+            min_pts, assign_noise_to_clusters)
